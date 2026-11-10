@@ -78,8 +78,9 @@ class RepeatingTestSuiteEngineTest {
         assertEquals(4, counts.size(), "4 distinct tests should have been executed: " + counts);
         assertTrue(counts.values().stream().allMatch(count -> count == RepeatingTestRandomSeedScenarioExtension.NUMBER_OF_REPETITIONS),
                 "Each test should have been executed " + RepeatingTestRandomSeedScenarioExtension.NUMBER_OF_REPETITIONS + " times: " + counts);
-        assertEquals(26, executionListener.getExecutedTests().size(), ""
+        assertEquals(27, executionListener.getExecutedTests().size(), ""
                 + "1 engine "
+                + "+ 1 suite "
                 + "+ 2 classes "
                 + "+ 2 TestTemplateTestDescriptors for each non-parameterized test method "
                 + "+ (2 * 5) TestTemplateInvocationTestDescriptors for each non-parameterized method "

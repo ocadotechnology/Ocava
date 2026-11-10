@@ -57,7 +57,7 @@ class SuiteEngineTest {
                 CancellationToken.create());
         engine.execute(executionRequest);
 
-        assertEquals(8, executionListener.getExecutedTests().size(), "1 engine + 2 classes + 2 regular test methods + 3 parameterized test templates expected to be discovered and executed");
+        assertEquals(9, executionListener.getExecutedTests().size(), "1 engine + 1 suite + 2 classes + 2 regular test methods + 3 parameterized test templates expected to be discovered and executed");
     }
 }
 
