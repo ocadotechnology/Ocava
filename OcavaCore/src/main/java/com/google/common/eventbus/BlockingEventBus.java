@@ -24,8 +24,19 @@ import com.google.common.util.concurrent.MoreExecutors;
  * This implementation has to reside in the google package because it is accessing package-private methods and classes.
  */
 public class BlockingEventBus extends EventBus {
+    /**
+     * Guava's {@code handleSubscriberException} is final and logs (rather than propagates) anything thrown by the
+     * exception handler, so the handler records the exception here and {@link #post(Object)} rethrows it. The bus uses
+     * a direct executor and an immediate dispatcher, so subscribers always run on the posting thread.
+     */
+    private static final ThreadLocal<Throwable> SUBSCRIBER_EXCEPTION = new ThreadLocal<>();
+
     public BlockingEventBus() {
-        super("default", MoreExecutors.directExecutor(), Dispatcher.immediate(), (exception, context) -> {});
+        super("default", MoreExecutors.directExecutor(), Dispatcher.immediate(), (exception, context) -> {
+            if (SUBSCRIBER_EXCEPTION.get() == null) {
+                SUBSCRIBER_EXCEPTION.set(exception);
+            }
+        });
     }
 
     /**
@@ -33,8 +44,18 @@ public class BlockingEventBus extends EventBus {
      * far more useful to propagate these exceptions, allowing us to fail-fast on errors.
      */
     @Override
-    void handleSubscriberException(Throwable e, SubscriberExceptionContext context) {
-        throwThrowableUnchecked(e);
+    public void post(Object event) {
+        try {
+            super.post(event);
+        } catch (Throwable t) {
+            SUBSCRIBER_EXCEPTION.remove();
+            throw t;
+        }
+        Throwable thrown = SUBSCRIBER_EXCEPTION.get();
+        if (thrown != null) {
+            SUBSCRIBER_EXCEPTION.remove();
+            throwThrowableUnchecked(thrown);
+        }
     }
 
     /**
