@@ -24,9 +24,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -145,8 +143,6 @@ public class SuiteEngine extends HierarchicalTestEngine<JupiterEngineExecutionCo
                 .map(Boolean::parseBoolean)
                 .orElse(false);
 
-        Set<TestDescriptor> existingChildren = new HashSet<>(engine.getChildren());
-
         returnedObject
                 .forEach(clazz -> {
                     EngineDiscoveryRequest discoveryRequest = request().selectors(selectClass(clazz)).build();
@@ -154,17 +150,6 @@ public class SuiteEngine extends HierarchicalTestEngine<JupiterEngineExecutionCo
                     getDiscoverySelectorResolver(clazz, useTestTemplateWrappingDiscoverySelectorForAllTests)
                             .resolveSelectors(discoveryRequest, engine, issueReporter);
                 });
-
-        // Group the newly discovered tests under a container sourced from the suite class, so that the suite class itself
-        // shows up in the test plan. Tools such as Surefire only run a scanned class if the test plan refers to it.
-        List<? extends TestDescriptor> discovered = engine.getChildren().stream()
-                .filter(child -> !existingChildren.contains(child))
-                .toList();
-        if (!discovered.isEmpty()) {
-            SuiteTestDescriptor suiteDescriptor = new SuiteTestDescriptor(engine.getUniqueId(), candidate);
-            engine.addChild(suiteDescriptor);
-            suiteDescriptor.adopt(engine, discovered);
-        }
     }
 
     /**
