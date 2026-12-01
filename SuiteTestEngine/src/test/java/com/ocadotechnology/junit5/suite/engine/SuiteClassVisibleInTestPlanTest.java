@@ -115,6 +115,20 @@ class SuiteClassVisibleInTestPlanTest {
         assertTrue(classesWithTests.isEmpty(), "A suite which selects no tests should not be reported as having tests: " + classesWithTests);
     }
 
+    /**
+     * Suites which each select the same test class (e.g. one suite per random seed, all selecting the same scenario)
+     * share a single descriptor for that class. Every one of the suites must still be visible in the test plan,
+     * not just the first one discovered.
+     */
+    @Test
+    void everySuiteSelectingTheSameClassIsAcceptedByTheSurefireScannerCheck() {
+        Set<String> classesWithTests = classNamesWithTests(FirstSharedClassSuite.class, SecondSharedClassSuite.class, ThirdSharedClassSuite.class);
+
+        assertEquals(
+                Set.of(FirstSharedClassSuite.class.getName(), SecondSharedClassSuite.class.getName(), ThirdSharedClassSuite.class.getName()),
+                classesWithTests);
+    }
+
     private static Set<String> classNamesWithTests(Class<?>... candidates) {
         return classNamesWithTests(false, candidates);
     }
@@ -199,6 +213,30 @@ class SuiteClassVisibleInTestPlanTest {
     static class EmptySurefireScannedSuite {
         static List<Class> suite() {
             return List.of();
+        }
+    }
+
+    @DynamicTestSuite
+    @SelectFromMethod(name = "suite")
+    static class FirstSharedClassSuite {
+        static List<Class> suite() {
+            return List.of(SurefireScannedFirstClass.class);
+        }
+    }
+
+    @DynamicTestSuite
+    @SelectFromMethod(name = "suite")
+    static class SecondSharedClassSuite {
+        static List<Class> suite() {
+            return List.of(SurefireScannedFirstClass.class);
+        }
+    }
+
+    @DynamicTestSuite
+    @SelectFromMethod(name = "suite")
+    static class ThirdSharedClassSuite {
+        static List<Class> suite() {
+            return List.of(SurefireScannedFirstClass.class);
         }
     }
 

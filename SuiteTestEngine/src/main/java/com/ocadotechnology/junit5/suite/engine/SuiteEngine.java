@@ -24,9 +24,8 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +46,7 @@ import org.junit.platform.engine.UniqueId;
 import org.junit.platform.engine.discovery.ClassNameFilter;
 import org.junit.platform.engine.discovery.ClassSelector;
 import org.junit.platform.engine.discovery.PackageNameFilter;
+import org.junit.platform.engine.support.descriptor.ClassSource;
 import org.junit.platform.engine.support.discovery.DiscoveryIssueReporter;
 import org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine;
 
@@ -139,15 +139,13 @@ public class SuiteEngine extends HierarchicalTestEngine<JupiterEngineExecutionCo
             throw new IllegalStateException("Suite method " + methodDefinition.name() + " on test class " + candidate.getSimpleName() + " is not static.");
         }
 
-        Stream<Class> returnedObject = convertToClasses(suite);
+        List<Class> selectedClasses = convertToClasses(suite).toList();
 
         boolean useTestTemplateWrappingDiscoverySelectorForAllTests = engine.getConfiguration().getRawConfigurationParameter(TEMPLATE_ALL_TESTS)
                 .map(Boolean::parseBoolean)
                 .orElse(false);
 
-        Set<TestDescriptor> existingChildren = new HashSet<>(engine.getChildren());
-
-        returnedObject
+        selectedClasses
                 .forEach(clazz -> {
                     EngineDiscoveryRequest discoveryRequest = request().selectors(selectClass(clazz)).build();
                     DiscoveryIssueReporter issueReporter = DiscoveryIssueReporter.forwarding(discoveryRequest.getDiscoveryListener(), engine.getUniqueId());
@@ -158,10 +156,21 @@ public class SuiteEngine extends HierarchicalTestEngine<JupiterEngineExecutionCo
         // Register the suite class in the test plan, so that tools such as Surefire which only run a scanned class if the
         // test plan refers to it do not drop the suite. This is deliberately a sibling of the discovered tests rather than
         // their parent: see SuiteMarkerTestDescriptor.
-        boolean discoveredTests = engine.getChildren().stream().anyMatch(child -> !existingChildren.contains(child));
-        if (discoveredTests) {
+        // Several suites may select the same test class (e.g. one suite per random seed). The descriptor of that class is
+        // then shared, so a later suite adds no new descriptors. We therefore cannot tell whether a suite has tests by looking
+        // for newly added descriptors; instead we check that a descriptor exists for any of the classes it selected.
+        if (hasDescriptorForAnyOf(engine, selectedClasses)) {
             engine.addChild(new SuiteMarkerTestDescriptor(engine.getUniqueId(), candidate));
         }
+    }
+
+    private static boolean hasDescriptorForAnyOf(JupiterEngineDescriptor engine, Collection<Class> classes) {
+        return engine.getChildren().stream()
+                .map(TestDescriptor::getSource)
+                .flatMap(Optional::stream)
+                .filter(ClassSource.class::isInstance)
+                .map(source -> ((ClassSource) source).getClassName())
+                .anyMatch(className -> classes.stream().anyMatch(clazz -> clazz.getName().equals(className)));
     }
 
     /**
